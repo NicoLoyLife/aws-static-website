@@ -28,7 +28,7 @@ resource "aws_cloudwatch_metric_alarm" "cloudfront_5xx" {
   namespace   = "AWS/CloudFront"
   metric_name = "5xxErrorRate"
   dimensions = {
-    DistributionId = aws_cloudfront_distribution.site.id
+    DistributionId = var.distribution_id
     Region         = "Global"
   }
 
