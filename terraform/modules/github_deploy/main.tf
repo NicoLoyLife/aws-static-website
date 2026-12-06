@@ -13,7 +13,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 data "aws_iam_openid_connect_provider" "github" {
   count = var.create_github_oidc_provider ? 0 : 1
 
-  arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
+  arn = "arn:aws:iam::${var.account_id}:oidc-provider/token.actions.githubusercontent.com"
 }
 
 locals {
@@ -31,7 +31,7 @@ locals {
   github_oidc_claim = "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo_name}@${var.github_repository_id}:ref:refs/heads/main"
 }
 
-data "aws_iam_policy_document" "github_deploy_trust" {
+data "aws_iam_policy_document" "trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
 
@@ -55,35 +55,35 @@ data "aws_iam_policy_document" "github_deploy_trust" {
   }
 }
 
-resource "aws_iam_role" "github_deploy" {
+resource "aws_iam_role" "deploy" {
   name                 = "${var.project_name}-github-deploy"
   description          = "Wird von GitHub Actions angenommen, um die Webseite hochzuladen"
-  assume_role_policy   = data.aws_iam_policy_document.github_deploy_trust.json
+  assume_role_policy   = data.aws_iam_policy_document.trust.json
   max_session_duration = 3600
 }
 
-data "aws_iam_policy_document" "github_deploy" {
+data "aws_iam_policy_document" "deploy" {
   statement {
     sid       = "ListSiteBucket"
     actions   = ["s3:ListBucket"]
-    resources = [aws_s3_bucket.site.arn]
+    resources = [var.site_bucket_arn]
   }
 
   statement {
     sid       = "WriteSiteObjects"
     actions   = ["s3:PutObject", "s3:DeleteObject"]
-    resources = ["${aws_s3_bucket.site.arn}/*"]
+    resources = ["${var.site_bucket_arn}/*"]
   }
 
   statement {
     sid       = "InvalidateCache"
     actions   = ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"]
-    resources = [aws_cloudfront_distribution.site.arn]
+    resources = [var.distribution_arn]
   }
 }
 
-resource "aws_iam_role_policy" "github_deploy" {
+resource "aws_iam_role_policy" "deploy" {
   name   = "deploy-site"
-  role   = aws_iam_role.github_deploy.id
-  policy = data.aws_iam_policy_document.github_deploy.json
+  role   = aws_iam_role.deploy.id
+  policy = data.aws_iam_policy_document.deploy.json
 }

@@ -51,12 +51,14 @@ jobs:
         with:
           tflint_version: v0.66.0
 
+      # --recursive prüft auch jedes Modul unter modules/ für sich. Die Konfiguration
+      # braucht dafür einen absoluten Pfad, sonst sucht TFLint sie im Modulordner.
       - name: TFLint ausführen
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
-          tflint --config "$GITHUB_WORKSPACE/.tflint.hcl" --format compact
+          tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl" --format compact
 
       # Feste Version über pipx, die Docker-Action bringt eine veraltete Checkov-Version mit.
       - name: Checkov ausführen

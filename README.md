@@ -7,11 +7,34 @@ Die Seite liegt in einem privaten S3-Bucket und wird über das Content Delivery 
 ## Projektstruktur
 
 ```
-site/        Inhalt der Webseite
-terraform/   Infrastruktur als Code
+site/                             Inhalt der Webseite
+terraform/                        Root-Modul: Provider, Eingaben, Outputs, Aufruf der Module
+terraform/modules/website/        privater S3-Bucket und CloudFront davor
+terraform/modules/monitoring/     Alarm bei Serverfehlern, SNS-Topic, Budget
+terraform/modules/github_deploy/  OIDC-Zugang und Deploy-Rolle für GitHub Actions
 ```
 
 Die Webseite in `site/` besteht aus statischem HTML und CSS, ohne JavaScript und ohne Build-Schritt. Sie zeigt ein frei erfundenes Unternehmen, die LoyLife Textildruck GmbH.
+
+### Module und Variablen
+
+Das Root-Modul in `terraform/` legt selbst keine Ressourcen an. Es liest die Eingaben aus `terraform.tfvars`, prüft sie in `variables.tf` mit Validierungen und reicht jedem Modul nur weiter, was es braucht. Jedes Modul hat dieselbe Aufteilung: `variables.tf` für die Eingaben, `outputs.tf` für die Ergebnisse, `versions.tf` für Terraform- und Provider-Version.
+
+Die Module hängen nur über Outputs voneinander ab. `website` gibt Bucket-ARN, Distribution-ID und Distribution-ARN aus. `monitoring` bekommt die Distribution-ID für den Alarm, `github_deploy` die beiden ARNs, um die Rechte der Deploy-Rolle genau auf diesen Bucket und diese Distribution zu begrenzen. Terraform leitet daraus die Reihenfolge ab: Der Alarm und die Rechte der Deploy-Rolle entstehen erst, wenn Bucket und Distribution stehen. Alles andere legt Terraform gleichzeitig an.
+
+`monitoring` braucht zwei Provider, weil CloudFront seine Metriken nur in `us-east-1` meldet. Das Root-Modul übergibt dafür neben dem Standard-Provider den Alias `aws.us_east_1`.
+
+Die Ressourcen lagen bis Dezember 2026 direkt im Root-Modul. `moved.tf` sorgt dafür, dass Terraform sie bei bestehenden Installationen im State nur verschiebt, statt sie neu anzulegen.
+
+Einstellbare Werte in `terraform.tfvars`:
+
+- `github_repository`, `github_owner_id`, `github_repository_id`: Repository, dessen `main`-Branch bereitstellen darf (Pflicht)
+- `alert_email`: Empfänger von Alarmen und Budget-Warnungen (Pflicht)
+- `project_name`: Präfix aller Ressourcennamen, Standard `cloud-programming`
+- `aws_region`: Region des Buckets, nur `eu-` erlaubt, Standard `eu-central-1`
+- `monthly_budget_usd`: Budget im Monat, Standard 10
+- `error_rate_threshold`: Fehlerrate in Prozent, ab der der Alarm auslöst, Standard 5
+- `create_github_oidc_provider`: `false`, wenn das Konto schon einen OIDC-Provider für GitHub hat
 
 ## Voraussetzungen
 
@@ -106,7 +129,7 @@ Kurz danach wertet CloudWatch die echten Daten neu aus, der Alarm kehrt zu OK zu
 - Daten im Bucket sind verschlüsselt (SSE-S3) und versioniert. Alte Versionen werden nach 30 Tagen gelöscht.
 - Die Deploy-Rolle kann nur der `main`-Branch dieses Repositorys annehmen. Sie darf nur Dateien im Bucket der Webseite schreiben und löschen und den Cache der eigenen Distribution leeren. Ihre Zugangsdaten gelten höchstens eine Stunde.
 - Die Actions im Workflow sind auf feste Commit-Hashes gepinnt.
-- Jeder Pull Request mit Änderungen an `terraform/` oder an den Workflows durchläuft `terraform fmt`, `terraform validate`, TFLint und Checkov. Prüfungen, die für diese Seite bewusst entfallen (etwa WAF, Zugriffsprotokolle, eigener KMS-Schlüssel, eigenes Zertifikat), sind direkt an der Ressource mit `#checkov:skip` und Begründung markiert. Die meisten entfallen wegen des Budgets oder weil es keine eigene Domain gibt.
+- Jeder Pull Request mit Änderungen an `terraform/` oder an den Workflows durchläuft `terraform fmt`, `terraform validate`, TFLint (Root-Modul und jedes Modul einzeln) und Checkov. Prüfungen, die für diese Seite bewusst entfallen (etwa WAF, Zugriffsprotokolle, eigener KMS-Schlüssel, eigenes Zertifikat), sind direkt an der Ressource mit `#checkov:skip` und Begründung markiert. Die meisten entfallen wegen des Budgets oder weil es keine eigene Domain gibt.
 
 ## Abbau
 
