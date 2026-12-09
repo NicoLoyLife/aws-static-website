@@ -42,6 +42,7 @@ Einstellbare Werte in `terraform.tfvars`:
 - AWS CLI v2 mit einem Profil, das Rechte für S3, CloudFront, CloudWatch, SNS und AWS Budgets hat, dazu IAM-Rechte für Rollen mit dem Präfix `cloud-programming-` und für den OIDC-Provider von GitHub
 - GitHub CLI (`gh`) für die Repository-Variablen und IDs
 - Ein AWS-Konto, die Beispiele nutzen das Profil `cloud-programming`
+- Ein eigenes GitHub-Repository mit diesem Code auf dem Branch `main` und aktivierten GitHub Actions, zum Beispiel als Fork. Alle Befehle laufen im lokalen Klon dieses Repositorys.
 
 ## Einrichtung
 
@@ -104,7 +105,11 @@ gh variable set SITE_BUCKET_NAME --body "$(terraform output -raw site_bucket_nam
 gh variable set CLOUDFRONT_DISTRIBUTION_ID --body "$(terraform output -raw cloudfront_distribution_id)"
 ```
 
+Außerhalb eines Klons, etwa in einem entpackten ZIP-Archiv, kennt die GitHub CLI das Repository nicht. Dann an jeden der drei Befehle `--repo <besitzer>/<name>` anhängen.
+
 Je AWS-Konto ist nur ein OIDC-Provider für GitHub erlaubt. Gibt es ihn schon, etwa aus einem anderen Projekt, in `terraform.tfvars` `create_github_oidc_provider = false` setzen. Terraform benutzt ihn dann mit, ohne ihn zu verwalten.
+
+Die Bedingung der Deploy-Rolle erwartet das Format mit den numerischen IDs von Besitzer und Repository: `repo:<besitzer>@<besitzer-id>/<name>@<repository-id>:ref:refs/heads/main`. GitHub stellt es für Repositorys aus, die nach dem 15. Juli 2026 angelegt wurden. Ein älteres Repository muss das Format erst in seinen OIDC-Einstellungen aktivieren, sonst scheitert die Anmeldung des Workflows. Näheres steht in der [GitHub-Dokumentation](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims).
 
 ### 5. Überwachung und Budget
 
