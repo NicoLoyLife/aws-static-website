@@ -116,7 +116,7 @@ Die Bedingung der Deploy-Rolle erwartet das Format mit den numerischen IDs von B
 Terraform legt einen CloudWatch-Alarm auf die Fehlerrate (5xx) von CloudFront und ein monatliches Budget an. Beide melden sich per E-Mail an die Adresse aus `alert_email`.
 
 - Nach dem ersten `apply` schickt AWS eine Mail mit Bestätigungslink. Erst nach der Bestätigung werden Alarme zugestellt.
-- Das Budget zählt nur Kosten mit dem Tag `Project` dieses Projekts, damit andere Projekte im selben Konto nicht mitzählen. Dafür den Tag einmalig in der Konsole unter Billing and Cost Management → Cost allocation tags aktivieren. Der Tag erscheint dort erst, wenn er in den Abrechnungsdaten aufgetaucht ist, das dauert bis zu 24 Stunden. Die Aktivierung gilt ab ihrem Zeitpunkt. Bis dahin zählt das Budget nichts und warnt auch nicht.
+- Das Budget zählt nur Kosten mit dem Tag `Project` dieses Projekts, damit andere Projekte im selben Konto nicht mitzählen. Dafür den Tag einmalig in der Konsole unter Billing and Cost Management → Cost allocation tags aktivieren. Der Tag erscheint dort erst, wenn er in den Abrechnungsdaten aufgetaucht ist, das dauert bis zu 24 Stunden. Die Aktivierung selbst kann noch einmal bis zu 24 Stunden dauern. Bis dahin zählt das Budget nichts und warnt auch nicht.
 - Der Alarm löst aus, wenn in zwei von drei aufeinanderfolgenden 5-Minuten-Abschnitten mehr als 5 % der Anfragen mit einem Serverfehler enden. Einzelne Fehler bei wenig Verkehr lösen so keinen Fehlalarm aus.
 
 Den Alarm testen, ohne echte Fehler zu erzeugen:
@@ -132,13 +132,15 @@ Kurz danach wertet CloudWatch die echten Daten neu aus, der Alarm kehrt zu OK zu
 - Der Bucket ist privat. Nur die eigene CloudFront-Distribution darf über Origin Access Control lesen, Anfragen ohne HTTPS lehnt die Bucket-Policy ab.
 - CloudFront leitet HTTP auf HTTPS um und setzt Sicherheits-Header: HSTS, Content Security Policy, X-Frame-Options, X-Content-Type-Options, Referrer-Policy und Permissions-Policy.
 - Daten im Bucket sind verschlüsselt (SSE-S3) und versioniert. Alte Versionen werden nach 30 Tagen gelöscht.
-- Die Deploy-Rolle kann nur der `main`-Branch dieses Repositorys annehmen. Sie darf nur Dateien im Bucket der Webseite schreiben und löschen und den Cache der eigenen Distribution leeren. Ihre Zugangsdaten gelten höchstens eine Stunde.
+- Die Deploy-Rolle kann nur der `main`-Branch dieses Repositorys annehmen. Sie darf nur die Dateien im Bucket der Webseite auflisten, schreiben und löschen und den Cache der eigenen Distribution leeren. Ihre Zugangsdaten gelten höchstens eine Stunde.
 - Die Actions im Workflow sind auf feste Commit-Hashes gepinnt.
 - Jeder Pull Request mit Änderungen an `terraform/` oder an den Workflows durchläuft `terraform fmt`, `terraform validate`, TFLint (Root-Modul und jedes Modul einzeln) und Checkov. Prüfungen, die für diese Seite bewusst entfallen (etwa WAF, Zugriffsprotokolle, eigener KMS-Schlüssel, eigenes Zertifikat), sind direkt an der Ressource mit `#checkov:skip` und Begründung markiert. Die meisten entfallen wegen des Budgets oder weil es keine eigene Domain gibt.
 
 ## Abbau
 
-Der Bucket ist versioniert und wird von Terraform nicht gelöscht, solange er Dateien enthält. Das schützt vor versehentlichem Datenverlust. Vor `terraform destroy` deshalb alle Versionen in der S3-Konsole über „Leeren“ entfernen.
+Der Bucket der Webseite ist versioniert und wird von Terraform nicht gelöscht, solange er Dateien enthält. Das schützt vor versehentlichem Datenverlust. Vor `terraform destroy` deshalb alle Versionen in der S3-Konsole über „Leeren“ entfernen.
+
+Der State-Bucket aus Schritt 1 wird nicht von Terraform verwaltet und bleibt bestehen. Wer ihn nicht mehr braucht, leert und löscht ihn danach von Hand. Ein nur mitbenutzter OIDC-Provider bleibt unberührt.
 
 ## Lizenz
 
