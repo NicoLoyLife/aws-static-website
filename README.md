@@ -117,7 +117,7 @@ Terraform legt einen CloudWatch-Alarm auf die Fehlerrate (5xx) von CloudFront un
 
 - Nach dem ersten `apply` schickt AWS eine Mail mit Bestätigungslink. Erst nach der Bestätigung werden Alarme zugestellt.
 - Das Budget zählt nur Kosten mit dem Tag `Project` dieses Projekts, damit andere Projekte im selben Konto nicht mitzählen. Dafür den Tag einmalig in der Konsole unter Billing and Cost Management → Cost allocation tags aktivieren. Der Tag erscheint dort erst, wenn er in den Abrechnungsdaten aufgetaucht ist, das dauert bis zu 24 Stunden. Die Aktivierung selbst kann noch einmal bis zu 24 Stunden dauern. Bis dahin zählt das Budget nichts und warnt auch nicht.
-- Der Alarm löst aus, wenn in zwei von drei aufeinanderfolgenden 5-Minuten-Abschnitten mehr als 5 % der Anfragen mit einem Serverfehler enden. Einzelne Fehler bei wenig Verkehr lösen so keinen Fehlalarm aus.
+- Der Alarm löst aus, wenn in zwei von drei aufeinanderfolgenden 5-Minuten-Abschnitten mehr als 5 % der Anfragen mit einem Serverfehler enden. Einzelne Fehler bei wenig Traffic lösen so keinen Fehlalarm aus.
 
 Den Alarm testen, ohne echte Fehler zu erzeugen:
 
@@ -134,7 +134,7 @@ Kurz danach wertet CloudWatch die echten Daten neu aus, der Alarm kehrt zu OK zu
 - Daten im Bucket sind verschlüsselt (SSE-S3) und versioniert. Alte Versionen werden nach 30 Tagen gelöscht.
 - Die Deploy-Rolle kann nur der `main`-Branch dieses Repositorys annehmen. Sie darf nur die Dateien im Bucket der Webseite auflisten, schreiben und löschen und den Cache der eigenen Distribution leeren. Ihre Zugangsdaten gelten höchstens eine Stunde.
 - Die Actions im Workflow sind auf feste Commit-Hashes gepinnt.
-- Jeder Pull Request mit Änderungen an `terraform/` oder an den Workflows durchläuft `terraform fmt`, `terraform validate`, TFLint (Root-Modul und jedes Modul einzeln) und Checkov. Prüfungen, die für diese Seite bewusst entfallen (etwa WAF, Zugriffsprotokolle, eigener KMS-Schlüssel, eigenes Zertifikat), sind direkt an der Ressource mit `#checkov:skip` und Begründung markiert. Die meisten entfallen wegen des Budgets oder weil es keine eigene Domain gibt.
+- Jeder Pull Request mit Änderungen an `terraform/` oder an den Workflows durchläuft `terraform fmt`, `terraform validate`, TFLint (Root-Modul und jedes Modul einzeln) und Checkov. Prüfungen, die für diese Seite bewusst entfallen (etwa WAF, Access Logs, eigener KMS-Schlüssel, eigenes Zertifikat), sind direkt an der Ressource mit `#checkov:skip` und Begründung markiert. Die meisten entfallen wegen des Budgets oder weil es keine eigene Domain gibt.
 
 ## Abbau
 
